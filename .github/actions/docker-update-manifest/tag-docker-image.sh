@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
 set -e
+# Never trace commands: secrets (e.g. DOCKERHUB_ACCESS_TOKEN) must not leak via xtrace.
+set +x
 
 # PARAMETERS #################################
 BASE_TAG=${1:-$BASE_TAG}
@@ -22,8 +24,12 @@ API_DOMAIN="registry-1.docker.io"
 echo "Fetching TOKEN for $DOCKER_IMAGE"
 CONTENT_TYPE="application/vnd.docker.distribution.manifest.v2+json"
 TOKEN_URL="https://${AUTH_DOMAIN}/token?service=${AUTH_SERVICE}&scope=${AUTH_SCOPE}&offline_token=${AUTH_OFFLINE_TOKEN}&client_id=${AUTH_CLIENT_ID}"
-echo "curl -s -X GET -u ${DOCKERHUB_USERNAME}:${DOCKERHUB_ACCESS_TOKEN} $TOKEN_URL"
-TOKEN=$(curl -s -X GET -u "${DOCKERHUB_USERNAME}:${DOCKERHUB_ACCESS_TOKEN}" $TOKEN_URL | jq -r '.token') && \
+echo "Requesting auth token for ${DOCKERHUB_ORG}/${DOCKER_IMAGE} from ${AUTH_DOMAIN}"
+# Pass credentials to curl via a transient netrc on stdin so they never appear in
+# the process argument list (visible via ps) nor in any echoed command.
+TOKEN=$(printf 'machine %s login %s password %s\n' \
+          "${AUTH_DOMAIN}" "${DOCKERHUB_USERNAME}" "${DOCKERHUB_ACCESS_TOKEN}" \
+        | curl -s --netrc-file /dev/stdin -X GET "${TOKEN_URL}" | jq -r '.token')
 
 if [ "$TOKEN" == "null" ]; then
   echo

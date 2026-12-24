@@ -29,12 +29,13 @@ runs:
         for DOCKER_IMAGE in ${DOCKER_IMAGES//,/ }
         do
           echo "releasing $DOCKER_IMAGE from base tag $BASE_TAG with tag $RELEASE_VERSION"
-          ${{ github.action_path }}/tag-docker-image.sh \
-            $BASE_TAG \
-            $RELEASE_VERSION \
-            $DOCKERHUB_ORG \
-            $DOCKER_IMAGE \
-            $DOCKERHUB_USERNAME \
-            $DOCKERHUB_ACCESS_TOKEN
+          # DOCKERHUB_USERNAME / DOCKERHUB_ACCESS_TOKEN are supplied through the env
+          # block above; the script reads them from the environment so the token is
+          # never placed on the command line.
+          "${{ github.action_path }}/tag-docker-image.sh" \
+            "$BASE_TAG" \
+            "$RELEASE_VERSION" \
+            "$DOCKERHUB_ORG" \
+            "$DOCKER_IMAGE"
           echo "$DOCKER_IMAGE released."
         done
